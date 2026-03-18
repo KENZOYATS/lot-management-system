@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lot Calculator - Lot Management System</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        :root {
+            --primary-dark: #1a4d3e;
+            --primary: #2a7f62;
+            --primary-light: #e8f3ef;
+            --accent-gold: #c6a43f;
+            --accent-gold-light: #f5e7c8;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+            min-height: 100vh;
+            padding: 40px 20px;
+        }
+
+        .calculator-container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 30px;
+            padding: 40px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.3);
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid var(--primary-light);
+        }
+
+        .header h1 {
+            color: var(--primary-dark);
+            font-size: 2rem;
+        }
+
+        .header h1 i {
+            color: var(--accent-gold);
+            margin-right: 10px;
+        }
+
+        .back-btn {
+            background: var(--primary-light);
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--primary-dark);
+        }
+
+        .back-btn:hover {
+            background: var(--primary-dark);
+            color: white;
+        }
+
+        .calculator-form {
+            display: grid;
+            gap: 20px;
+        }
+
+        .form-group {
+            display: grid;
+            gap: 8px;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: var(--primary-dark);
+        }
+
+        .form-group input, .form-group select {
+            padding: 14px 18px;
+            border: 2px solid var(--primary-light);
+            border-radius: 12px;
+            font-size: 1rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        .input-with-symbol {
+            position: relative;
+        }
+
+        .input-with-symbol input {
+            width: 100%;
+            padding-left: 40px;
+        }
+
+        .input-with-symbol span {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .results-section {
+            margin-top: 30px;
+            padding: 30px;
+            background: var(--primary-light);
+            border-radius: 20px;
+        }
+
+        .results-section h2 {
+            color: var(--primary-dark);
+            margin-bottom: 20px;
+        }
+
+        .result-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(26, 77, 62, 0.1);
+        }
+
+        .result-item:last-child {
+            border-bottom: none;
+        }
+
+        .result-label {
+            font-weight: 500;
+            color: #475569;
+        }
+
+        .result-value {
+            font-weight: 700;
+            color: var(--primary-dark);
+            font-size: 1.1rem;
+        }
+
+        .calculate-btn {
+            background: var(--primary-dark);
+            color: white;
+            border: none;
+            padding: 18px;
+            border-radius: 12px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            margin-top: 20px;
+        }
+
+        .calculate-btn:hover {
+            background: var(--primary);
+        }
+
+        .calculate-btn i {
+            color: var(--accent-gold);
+            margin-right: 8px;
+        }
+
+        .payment-schedule {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .schedule-card {
+            background: white;
+            padding: 20px;
+            border-radius: 16px;
+            text-align: center;
+            border: 2px solid var(--primary-light);
+        }
+
+        .schedule-card h3 {
+            color: var(--primary-dark);
+            margin-bottom: 10px;
+        }
+
+        .schedule-card .amount {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        @media (max-width: 600px) {
+            .row {
+                grid-template-columns: 1fr;
+            }
+            .payment-schedule {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="calculator-container">
+        <div class="header">
+            <h1><i class="fas fa-calculator"></i> Lot Calculator</h1>
+            <button class="back-btn" onclick="window.location.href='home-dashboard.html'">
+                <i class="fas fa-arrow-left"></i> Back
+            </button>
+        </div>
+
+        <div class="calculator-form">
+            <div class="row">
+                <div class="form-group">
+                    <label>Price per SQM (₱)</label>
+                    <div class="input-with-symbol">
+                        <span>₱</span>
+                        <input type="number" id="priceSqm" value="9700" step="100">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Area (sqm)</label>
+                    <input type="number" id="area" value="187" step="1">
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="form-group">
+                    <label>Reservation Fee (₱)</label>
+                    <div class="input-with-symbol">
+                        <span>₱</span>
+                        <input type="number" id="reservation" value="5000" step="100">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Discount (%)</label>
+                    <input type="number" id="discount" value="0" step="0.5" min="0" max="100">
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Payment Terms</label>
+                <select id="paymentTerms">
+                    <option value="3">3 years to pay</option>
+                    <option value="4">4 years to pay</option>
+                    <option value="5">5 years to pay</option>
+                </select>
+            </div>
+
+            <button class="calculate-btn" onclick="calculate()">
+                <i class="fas fa-sync-alt"></i> Calculate
+            </button>
+
+            <div class="results-section" id="results">
+                <h2>Computation Results</h2>
+                <div class="result-item">
+                    <span class="result-label">Total Contract Price (TCP):</span>
+                    <span class="result-value" id="tcp">₱1,813,900.00</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">30% Downpayment:</span>
+                    <span class="result-value" id="dp30">₱544,170.00</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">Spot DP (5% discount):</span>
+                    <span class="result-value" id="spotDp">₱516,961.50</span>
+                </div>
+                <div class="result-item">
+                    <span class="result-label">70% Balance:</span>
+                    <span class="result-value" id="balance70">₱1,269,730.00</span>
+                </div>
+            </div>
+
+            <div class="payment-schedule" id="paymentSchedule">
+                <div class="schedule-card">
+                    <h3>3 Years</h3>
+                    <div class="amount" id="threeYears">₱35,270.28</div>
+                    <div style="color: #64748b; font-size: 0.9rem;">monthly</div>
+                </div>
+                <div class="schedule-card">
+                    <h3>4 Years</h3>
+                    <div class="amount" id="fourYears">₱26,651.10</div>
+                    <div style="color: #64748b; font-size: 0.9rem;">monthly</div>
+                </div>
+                <div class="schedule-card">
+                    <h3>5 Years</h3>
+                    <div class="amount" id="fiveYears">₱21,416.11</div>
+                    <div style="color: #64748b; font-size: 0.9rem;">monthly</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function calculate() {
+            const priceSqm = parseFloat(document.getElementById('priceSqm').value) || 0;
+            const area = parseFloat(document.getElementById('area').value) || 0;
+            const reservation = parseFloat(document.getElementById('reservation').value) || 0;
+            const discount = parseFloat(document.getElementById('discount').value) || 0;
+
+            let tcp = priceSqm * area;
+            
+            if (discount > 0) {
+                tcp = tcp * (1 - discount / 100);
+            }
+
+            const dp30 = tcp * 0.3;
+            const spotDp = dp30 * 0.95;
+            const balance70 = tcp * 0.7;
+
+            const threeYearsMonthly = balance70 / 36;
+            const fourYearsMonthly = balance70 / 48;
+            const fiveYearsMonthly = balance70 / 60;
+
+            document.getElementById('tcp').textContent = '₱' + formatNumber(tcp);
+            document.getElementById('dp30').textContent = '₱' + formatNumber(dp30);
+            document.getElementById('spotDp').textContent = '₱' + formatNumber(spotDp);
+            document.getElementById('balance70').textContent = '₱' + formatNumber(balance70);
+            
+            document.getElementById('threeYears').textContent = '₱' + formatNumber(threeYearsMonthly);
+            document.getElementById('fourYears').textContent = '₱' + formatNumber(fourYearsMonthly);
+            document.getElementById('fiveYears').textContent = '₱' + formatNumber(fiveYearsMonthly);
+        }
+
+        function formatNumber(num) {
+            return num.toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '$&,');
+        }
+
+        window.addEventListener('load', calculate);
+    </script>
+</body>
+</html>
