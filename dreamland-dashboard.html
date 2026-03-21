@@ -674,6 +674,135 @@
                 flex-direction: column;
             }
         }
+        /* Post Modal Styles */
+.post-image-selector {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 15px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding: 15px;
+  border: 1px solid var(--primary-light);
+  border-radius: 12px;
+  margin: 10px 0;
+  background: #f9f9f9;
+}
+
+.post-image-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  background: white;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--primary-light);
+}
+
+.post-image-item img {
+  width: 100%;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 6px;
+  margin-bottom: 5px;
+}
+
+.post-image-item label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.post-image-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+
+.select-all-btn {
+  background: var(--primary-light);
+  border: 1px solid var(--primary);
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  margin-bottom: 10px;
+  color: var(--primary-dark);
+  font-weight: 500;
+}
+
+.select-all-btn:hover {
+  background: var(--primary-dark);
+  color: white;
+}
+
+.post-preview {
+  background: var(--primary-light);
+  padding: 20px;
+  border-radius: 16px;
+  margin: 20px 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  border: 1px solid var(--primary);
+  max-height: 200px;
+  overflow-y: auto;
+}
+.sold-btn {
+    background: var(--danger);
+    color: white;
+}
+.sold-btn:hover {
+    background: #b91c1c;
+}
+.delete-image-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: rgba(220, 38, 38, 0.9);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+.delete-image-btn:hover {
+  background: #b91c1c;
+}
+.star-image-btn {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  background: #ccc;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+.star-image-btn:hover {
+  background: #b0b0b0;
+}
+.star-primary {
+  background: gold;
+  color: white;
+}
+.star-primary:hover {
+  background: #d4af37;
+}
     </style>
 </head>
 <body>
@@ -683,8 +812,8 @@
         </div>
         <div class="company-links">
             <a href="home-dashboard.html">Home</a>
-            <a href="bayleaf-dashboard.html" class="active">BayLeaf</a>
-            <a href="dreamland-dashboard.html">DreamLand</a>
+            <a href="bayleaf-dashboard.html" >BayLeaf</a>
+            <a href="dreamland-dashboard.html"class="active">DreamLand</a>
             <a href="donson-dashboard.html">Donson</a>
         </div>
         <button class="quick-calc" onclick="window.location.href='calculator.html'">
@@ -846,6 +975,9 @@
                 <button class="pin-btn" onclick="pinLot()"><i class="fas fa-thumbtack"></i> Pin</button>
                 <button class="edit-btn" onclick="editLot()"><i class="fas fa-edit"></i> Edit</button>
                 <button class="post-btn" onclick="postDetails()"><i class="fas fa-share-alt"></i> Post</button>
+                <button class="sold-btn" id="markSoldBtn" onclick="toggleSoldStatus()">
+    <i class="fas fa-tag"></i> Mark as Sold
+</button>
                 <button class="delete-btn" onclick="deleteLot()"><i class="fas fa-trash"></i> Delete</button>
             </div>
         </div>
@@ -977,11 +1109,17 @@
       <textarea id="postCaption" rows="3" placeholder="Write your caption..."></textarea>
     </div>
 
-    <div class="form-group">
-      <label>
-        <input type="checkbox" id="includeDetails" checked> Include lot details
-      </label>
-    </div>
+   <div class="form-group">
+  <label>Include these lot details:</label>
+  <div class="detail-checkboxes">
+    <label><input type="checkbox" class="detail-check" data-field="location_name" checked> Location</label>
+    <label><input type="checkbox" class="detail-check" data-field="tcp" checked> TCP</label>
+    <label><input type="checkbox" class="detail-check" data-field="area_sqm" checked> Area</label>
+    <label><input type="checkbox" class="detail-check" data-field="price_per_sqm" checked> Price/SQM</label>
+  </div>
+  <label>Custom text (optional):</label>
+  <textarea id="postCustomDetails" rows="2" placeholder="Add any other details..."></textarea>
+</div>
 
     <div class="post-preview" id="postPreview">
       <!-- Live preview -->
@@ -995,8 +1133,12 @@
       <button class="pin-btn" onclick="copyPostToClipboard()" style="flex:1;">
         <i class="fas fa-copy"></i> Copy
       </button>
+      <button class="pin-btn" onclick="downloadSelectedImages()" style="flex:1;">
+  <i class="fas fa-download"></i> Download Images
+</button>
     </div>
   </div>
 </div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </body>
 </html>

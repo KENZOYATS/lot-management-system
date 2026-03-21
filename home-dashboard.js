@@ -18,7 +18,24 @@ function showToast(message) {
 }
 
 window.previewImages = function(input) {
-  console.log('Selected files:', input.files);
+  const container = document.getElementById('imagePreviewContainer');
+  container.innerHTML = '';
+  if (input.files) {
+    Array.from(input.files).forEach((file, index) => {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        img.style.width = '80px';
+        img.style.height = '80px';
+        img.style.objectFit = 'cover';
+        img.style.borderRadius = '8px';
+        img.style.border = '1px solid #e2e8f0';
+        container.appendChild(img);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
 }
 
 let currentLotId = null
@@ -38,9 +55,12 @@ async function loadDashboard() {
 
 // Fetch pinned lots
 async function loadPinnedLots() {
-  const { data: pinned, error } = await supabase
+ const { data: pinned, error } = await supabase
     .from('properties')
-    .select('*')
+    .select(`
+      *,
+      property_images (id, image_url, is_primary)
+    `)
     .eq('is_pinned', true)
     .neq('status', 'sold')
     .order('pinned_at', { ascending: false })
@@ -49,6 +69,7 @@ async function loadPinnedLots() {
     console.error('Error loading pinned lots:', error)
     return
   }
+
 
   const container = document.getElementById('pinnedGrid')
   container.innerHTML = ''
@@ -71,11 +92,13 @@ async function loadPinnedLots() {
 }
 window.loadPinnedLots = loadPinnedLots
 
-// Fetch recently added (latest 5, not sold)
 async function loadRecentlyAdded() {
   const { data: added, error } = await supabase
     .from('properties')
-    .select('*')
+    .select(`
+      *,
+      property_images (id, image_url, is_primary)
+    `)
     .neq('status', 'sold')
     .order('created_at', { ascending: false })
     .limit(5)
@@ -106,14 +129,16 @@ async function loadRecentlyAdded() {
   })
 }
 
-// Fetch recently sold (latest 5 sold, sold within last 30 days)
 async function loadRecentlySold() {
   const thirtyDaysAgo = new Date()
   thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30)
 
   const { data: sold, error } = await supabase
     .from('properties')
-    .select('*')
+    .select(`
+      *,
+      property_images (id, image_url, is_primary)
+    `)
     .eq('status', 'sold')
     .gte('sold_at', thirtyDaysAgo.toISOString())
     .order('sold_at', { ascending: false })
@@ -144,15 +169,15 @@ async function loadRecentlySold() {
   })
 }
 
-// Create a lot card element (for pinned grid)
 function createLotCard(lot) {
+ const primaryImage = lot.property_images?.length ? lot.property_images[0].image_url : null;
   const div = document.createElement('div')
   div.className = 'lot-card'
   div.setAttribute('data-id', lot.id)
   div.innerHTML = `
     <div class="lot-image">
-      ${lot.images && lot.images.length ? 
-        `<img src="${lot.images[0]}" alt="${lot.project_name}">` : 
+      ${primaryImage ? 
+        `<img src="${primaryImage}" alt="${lot.project_name}">` : 
         `<i class="fas fa-home default-icon"></i>`
       }
     </div>
@@ -164,16 +189,15 @@ function createLotCard(lot) {
   `
   return div
 }
-
-// Create a recent item element (for recently added/sold)
 function createRecentItem(lot, isSold = false) {
+ const primaryImage = lot.property_images?.length ? lot.property_images[0].image_url : null;
   const div = document.createElement('div')
   div.className = 'recent-item'
   div.setAttribute('data-id', lot.id)
   div.innerHTML = `
     <div class="recent-item-image">
-      ${lot.images && lot.images.length ? 
-        `<img src="${lot.images[0]}" alt="${lot.project_name}">` : 
+      ${primaryImage ? 
+        `<img src="${primaryImage}" alt="${lot.project_name}">` : 
         `<i class="fas fa-home"></i>`
       }
     </div>
@@ -195,7 +219,7 @@ window.viewDetails = async function(lotId) {
     .from('properties')
     .select(`
       *,
-      property_images (image_url, is_primary),
+      property_images (id, image_url, is_primary),
       interested_buyers (buyer_name, contact_number, email)
     `)
     .eq('id', lotId)
@@ -276,6 +300,9 @@ function renderDetailsView(lot) {
       <button class="post-btn" onclick="openPostModal()">
         <i class="fas fa-share-alt"></i> Post
       </button>
+      <button class="sold-btn" id="markSoldBtn" onclick="toggleSoldStatus()">
+    <i class="fas fa-tag"></i> ${lot.status === 'sold' ? 'Mark as Available' : 'Mark as Sold'}
+</button>
       <button class="delete-btn" onclick="deleteLot()">
         <i class="fas fa-trash"></i> Delete
       </button>
@@ -298,12 +325,17 @@ window.enableEditMode = function() {
 
     <div class="detail-section">
       <h3 class="detail-title"><i class="fas fa-images"></i> Gallery</h3>
-      <div class="gallery-grid" id="galleryGrid">
-        ${renderGallery(currentLotData.property_images)}
-        <div class="gallery-item add-photo-btn" onclick="document.getElementById('editPhotoInput').click()">
-          <i class="fas fa-plus"></i>
-        </div>
-      </div>
+ <div class="gallery-grid" id="galleryGrid">
+  ${currentLotData.property_images?.map((img, idx) => `
+    <div class="gallery-item" style="position: relative;">
+      <img src="${img.image_url}" alt="Lot image">
+      <button class="delete-image-btn" onclick="deleteGalleryImage(${idx}); event.stopPropagation();" style="position: absolute; top: 5px; right: 5px; background: red; color: white; border: none; border-radius: 50%; width: 24px; height: 24px; cursor: pointer;">✕</button>
+    </div>
+  `).join('') || ''}
+  <div class="gallery-item add-photo-btn" onclick="document.getElementById('editPhotoInput').click()">
+    <i class="fas fa-plus"></i>
+  </div>
+</div>
       <input type="file" id="editPhotoInput" accept="image/*" style="display: none;" multiple onchange="handleEditImageUpload(this)">
     </div>
 
@@ -311,10 +343,18 @@ window.enableEditMode = function() {
       <h3 class="detail-title"><i class="fas fa-info-circle"></i> Project Details</h3>
       <div class="info-grid" id="editForm">
         ${renderEditField('project_name', 'Project Name', currentLotData.project_name, 'text')}
-        ${renderEditField('lot_number', 'Lot Number', currentLotData.lot_number, 'number')}
+      ${renderEditField('lot_number', 'Lot Number', currentLotData.lot_number, 'text')}
         ${renderEditField('location_name', 'Location', currentLotData.location_name, 'text')}
         ${renderEditField('location_link', 'Location Link', currentLotData.location_link, 'url')}
-        ${renderEditSelect('lot_type', 'Lot Type', currentLotData.lot_type, ['Corner', 'Middle', 'End'])}
+      <div class="info-item">
+    <span class="info-label">Lot Type</span>
+    <input type="text" id="edit_lot_type" list="editLotTypeList" value="${currentLotData.lot_type || ''}" class="edit-input">
+    <datalist id="editLotTypeList">
+        <option>Corner</option>
+        <option>Middle</option>
+        <option>Inner</option>
+    </datalist>
+</div>
         ${renderEditField('price_per_sqm', 'Price / SQM', currentLotData.price_per_sqm, 'number')}
         ${renderEditField('area_sqm', 'Area (sqm)', currentLotData.area_sqm, 'number')}
         ${renderEditField('tcp', 'TCP', currentLotData.tcp, 'number')}
@@ -354,7 +394,7 @@ window.saveEdit = async function() {
 
   const formData = {
     project_name: document.getElementById('edit_project_name')?.value || currentLotData.project_name,
-    lot_number: parseInt(document.getElementById('edit_lot_number')?.value) || null,
+   lot_number: document.getElementById('edit_lot_number')?.value.trim() || null,
     location_name: document.getElementById('edit_location_name')?.value || currentLotData.location_name,
     location_link: document.getElementById('edit_location_link')?.value || null,
     lot_type: document.getElementById('edit_lot_type')?.value || currentLotData.lot_type,
@@ -537,6 +577,30 @@ window.deleteLot = async function() {
     }
   }
 }
+window.toggleSoldStatus = async function() {
+    if (!currentLotId || !currentLotData) return;
+
+    const newStatus = currentLotData.status === 'sold' ? 'available' : 'sold';
+    const updates = { status: newStatus };
+    if (newStatus === 'sold') {
+        updates.sold_at = new Date().toISOString();
+    } else {
+        updates.sold_at = null;
+    }
+
+    const { error } = await supabase
+        .from('properties')
+        .update(updates)
+        .eq('id', currentLotId);
+
+    if (error) {
+        alert('Error updating status: ' + error.message);
+    } else {
+        showToast(`Lot marked as ${newStatus === 'sold' ? 'sold' : 'available'}!`);
+        closeDetailsModal();
+        loadDashboard(); // refresh the dashboard
+    }
+}
 
 // Close modals
 window.closeDetailsModal = function() {
@@ -549,6 +613,9 @@ window.closeAddModal = function() {
   document.getElementById('addLotModal').classList.remove('active')
   document.getElementById('addLotForm').reset()
 }
+window.openAddModal = function() {
+  document.getElementById('addLotModal').classList.add('active')
+}
 
 // Add gallery photo placeholder
 window.addGalleryPhoto = function() {
@@ -557,7 +624,6 @@ window.addGalleryPhoto = function() {
 
 // ---------- POST FEATURE ----------
 
-// Open post modal
 window.openPostModal = function() {
   if (!currentLotData) return
 
@@ -588,8 +654,21 @@ window.openPostModal = function() {
   const draftKey = `postDraft_${currentLotData.id}`
   const draft = JSON.parse(localStorage.getItem(draftKey) || '{}')
   
+  // Restore caption
   document.getElementById('postCaption').value = draft.caption || ''
-  document.getElementById('includeDetails').checked = draft.includeDetails !== undefined ? draft.includeDetails : true
+  
+  // Restore detail checkboxes
+  if (draft.selectedDetails && draft.selectedDetails.length > 0) {
+    document.querySelectorAll('.detail-check').forEach(cb => {
+      cb.checked = draft.selectedDetails.includes(cb.dataset.field)
+    })
+  } else {
+    // default: all checked
+    document.querySelectorAll('.detail-check').forEach(cb => cb.checked = true)
+  }
+  
+  // Restore custom details text
+  document.getElementById('postCustomDetails').value = draft.customDetails || ''
 
   // Restore selected images
   if (draft.selectedImages && draft.selectedImages.length > 0) {
@@ -602,9 +681,11 @@ window.openPostModal = function() {
   // Attach change listeners to save draft
   const saveDraft = () => {
     const selected = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value)
+    const selectedDetails = Array.from(document.querySelectorAll('.detail-check:checked')).map(cb => cb.dataset.field)
     const draftData = {
       caption: document.getElementById('postCaption').value,
-      includeDetails: document.getElementById('includeDetails').checked,
+      selectedDetails: selectedDetails,
+      customDetails: document.getElementById('postCustomDetails').value,
       selectedImages: selected
     }
     localStorage.setItem(draftKey, JSON.stringify(draftData))
@@ -612,7 +693,8 @@ window.openPostModal = function() {
   }
 
   document.getElementById('postCaption').addEventListener('input', saveDraft)
-  document.getElementById('includeDetails').addEventListener('change', saveDraft)
+  document.getElementById('postCustomDetails').addEventListener('input', saveDraft)
+  document.querySelectorAll('.detail-check').forEach(cb => cb.addEventListener('change', saveDraft))
   selector.addEventListener('change', saveDraft)
 
   updatePostPreview()
@@ -624,35 +706,39 @@ window.closePostModal = function() {
   document.getElementById('postModal').classList.remove('active')
 }
 
-// Update live preview
 function updatePostPreview() {
-  const caption = document.getElementById('postCaption').value.trim()
-  const includeDetails = document.getElementById('includeDetails').checked
-  const selectedImages = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value)
+  const caption = document.getElementById('postCaption').value.trim();
+  const selectedFields = Array.from(document.querySelectorAll('.detail-check:checked')).map(cb => cb.dataset.field);
+  const customDetails = document.getElementById('postCustomDetails').value.trim();
+  const selectedImages = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value);
 
-  let preview = ''
-  if (caption) preview += caption + '\n\n'
-  if (includeDetails && currentLotData) {
-    preview += `📍 Location: ${currentLotData.location_name || 'N/A'}\n`
-    preview += `💰 TCP: ${formatNumber(currentLotData.tcp || 0)}\n`
-    preview += `📐 Area: ${currentLotData.area_sqm || 'N/A'} sqm\n`
-    preview += `🏷️ Price/SQM: ${formatNumber(currentLotData.price_per_sqm || 0)}\n`
-    if (currentLotData.location_link) {
-      preview += `🔗 Map: ${currentLotData.location_link}`
-    }
+  let details = '';
+  if (selectedFields.length > 0 && currentLotData) {
+    const parts = [];
+    if (selectedFields.includes('location_name')) parts.push(`📍 Location: ${currentLotData.location_name || 'N/A'}`);
+    if (selectedFields.includes('tcp')) parts.push(`💰 TCP: ${formatNumber(currentLotData.tcp || 0)}`);
+    if (selectedFields.includes('area_sqm')) parts.push(`📐 Area: ${currentLotData.area_sqm || 'N/A'} sqm`);
+    if (selectedFields.includes('price_per_sqm')) parts.push(`🏷️ Price/SQM: ${formatNumber(currentLotData.price_per_sqm || 0)}`);
+    details = parts.join('\n');
   }
-  if (selectedImages.length > 0) {
-    preview += `\n\n📷 ${selectedImages.length} image(s) selected`
+  if (customDetails) {
+    details += (details ? '\n\n' : '') + customDetails;
   }
-  document.getElementById('postPreview').innerText = preview || 'Your post will appear here...'
+
+  let preview = '';
+  if (caption) preview += caption + '\n\n';
+  if (details) preview += details + '\n\n';
+  if (selectedImages.length > 0) preview += `📷 ${selectedImages.length} image(s) selected`;
+  document.getElementById('postPreview').innerText = preview || 'Your post will appear here...';
 }
-
-// Share on Facebook
 window.shareOnFacebook = function() {
-  const caption = document.getElementById('postCaption').value.trim()
-  const includeDetails = document.getElementById('includeDetails').checked
-  const selectedImages = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value)
+  const previewText = document.getElementById('postPreview').innerText
+  if (!previewText || previewText === 'Your post will appear here...') {
+    alert('Nothing to share. Please add a caption or select details.')
+    return
+  }
 
+  const selectedImages = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value)
   if (selectedImages.length === 0) {
     alert('Please select at least one image.')
     return
@@ -660,23 +746,17 @@ window.shareOnFacebook = function() {
 
   const lot = currentLotData
   const lotName = lot.project_name
-  const detailsText = includeDetails ? 
-    `📍 ${lot.location_name || 'N/A'} | 💰 ${formatNumber(lot.tcp || 0)} | 📐 ${lot.area_sqm || 'N/A'} sqm` : 
-    ''
+  const detailsText = previewText.split('\n\n').pop() // use the details part from preview
+  const caption = document.getElementById('postCaption').value.trim()
 
   // Generate a unique key
   const key = Date.now() + '_' + Math.random().toString(36).substring(2, 8)
   const storageData = {
     lotName,
     images: selectedImages,
-    details: includeDetails ? {
-      'Location': lot.location_name || 'N/A',
-      'TCP': formatNumber(lot.tcp || 0),
-      'Area': (lot.area_sqm || 'N/A') + ' sqm',
-      'Price/SQM': formatNumber(lot.price_per_sqm || 0)
-    } : null,
-    detailsText,
-    caption
+    details: null, // we'll let the preview page handle it? Actually, we should pass the selected details to the preview page.
+    detailsText: detailsText,
+    caption: caption
   }
   localStorage.setItem(`post_${key}`, JSON.stringify(storageData))
 
@@ -684,7 +764,7 @@ window.shareOnFacebook = function() {
   const previewUrl = window.location.origin + '/lot-preview.html?key=' + key
 
   // Facebook share dialog
-  const quote = encodeURIComponent(caption + (includeDetails ? '\n\n' + detailsText : ''))
+  const quote = encodeURIComponent(previewText)
   const fbUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(previewUrl)}&quote=${quote}`
   window.open(fbUrl, '_blank', 'width=600,height=400')
 
@@ -707,6 +787,42 @@ window.copyPostToClipboard = function() {
     alert('Failed to copy: ' + err)
   })
 }
+window.downloadSelectedImages = async function() {
+  const selectedImages = Array.from(document.querySelectorAll('.post-image-checkbox:checked')).map(cb => cb.value);
+  if (selectedImages.length === 0) {
+    alert('Please select at least one image to download.');
+    return;
+  }
+
+  const zip = new JSZip();
+  const folder = zip.folder("lot_images");
+
+  // Download each image asynchronously and add to zip
+  const promises = selectedImages.map(async (url, index) => {
+    try {
+      const response = await fetch(url);
+      const blob = await response.blob();
+      // Extract file extension from URL (fallback to .jpg)
+      let ext = url.split('.').pop().split('?')[0];
+      if (!['jpg','jpeg','png','gif','webp'].includes(ext)) ext = 'jpg';
+      folder.file(`image_${index + 1}.${ext}`, blob);
+    } catch (err) {
+      console.error('Failed to fetch image:', url, err);
+    }
+  });
+
+  await Promise.all(promises);
+
+  // Generate zip file and trigger download
+  const content = await zip.generateAsync({ type: "blob" });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(content);
+  link.download = `lot_images_${Date.now()}.zip`;
+  link.click();
+  URL.revokeObjectURL(link.href);
+
+  showToast('Images downloaded as ZIP!');
+}
 // Toggle select all / deselect all images
 window.selectAllImages = function() {
   const checkboxes = document.querySelectorAll('#postImageSelector .post-image-checkbox');
@@ -721,11 +837,31 @@ window.selectAllImages = function() {
     const selected = Array.from(document.querySelectorAll('#postImageSelector .post-image-checkbox:checked')).map(cb => cb.value);
     const draftData = {
       caption: document.getElementById('postCaption').value,
-      includeDetails: document.getElementById('includeDetails').checked,
       selectedImages: selected
     };
     localStorage.setItem(draftKey, JSON.stringify(draftData));
     updatePostPreview();
+  }
+}
+window.deleteGalleryImage = async function(index) {
+  if (!currentLotData || !currentLotData.property_images || !currentLotData.property_images[index]) return;
+
+  const imageToDelete = currentLotData.property_images[index];
+  if (confirm('Delete this image?')) {
+    // Delete from database (property_images table)
+    const { error } = await supabase
+      .from('property_images')
+      .delete()
+      .eq('id', imageToDelete.id);   // assuming property_images table has an 'id' column
+
+    if (error) {
+      alert('Error deleting image: ' + error.message);
+    } else {
+      // Remove from local array and re-render edit mode
+      currentLotData.property_images.splice(index, 1);
+      enableEditMode();  // refresh the edit mode UI
+      showToast('Image deleted');
+    }
   }
 }
 
@@ -737,6 +873,7 @@ function getCompanyId(name) {
 
 // Add form submission (unchanged)
 document.getElementById('addLotForm').addEventListener('submit', async function(e) {
+  console.log('Form submitted');
   e.preventDefault()
   
   const { data: { user } } = await supabase.auth.getUser()
@@ -768,10 +905,7 @@ document.getElementById('addLotForm').addEventListener('submit', async function(
 
   const formData = {
     project_name: document.getElementById('projectName').value,
-    lot_number: (() => {
-      const val = document.getElementById('lotNumber').value.trim()
-      return val === '' ? null : (isNaN(parseInt(val)) ? null : parseInt(val))
-    })(),
+   lot_number: document.getElementById('lotNumber').value.trim() || null,
     location_name: document.getElementById('locationName').value,
     location_link: document.getElementById('locationLink').value || null,
     lot_type: document.getElementById('lotType').value,

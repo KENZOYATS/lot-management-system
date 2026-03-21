@@ -837,6 +837,79 @@
   max-height: 200px;
   overflow-y: auto;
 }
+.sold-btn {
+    background: var(--danger);
+    color: white;
+}
+.sold-btn:hover {
+    background: #b91c1c;
+}
+.recent-list {
+  max-height: 400px; /* adjust as needed */
+  overflow-y: auto;
+  padding-right: 10px;
+}
+.recent-list::-webkit-scrollbar {
+    width: 6px;
+}
+.recent-list::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 10px;
+}
+.recent-list::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 10px;
+}
+.recent-list::-webkit-scrollbar-thumb:hover {
+    background: #a8a8a8;
+}
+.delete-image-btn {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: rgba(220, 38, 38, 0.9);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+.delete-image-btn:hover {
+  background: #b91c1c;
+}
+.star-image-btn {
+  position: absolute;
+  bottom: 5px;
+  right: 5px;
+  background: #ccc;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: bold;
+}
+.star-image-btn:hover {
+  background: #b0b0b0;
+}
+.star-primary {
+  background: gold;
+  color: white;
+}
+.star-primary:hover {
+  background: #d4af37;
+}
     </style>
 </head>
 <body>
@@ -876,9 +949,9 @@
             <div class="recent-header">
                 <h3><i class="fas fa-clock"></i> Recently Added</h3>
             </div>
-            <div id="recentlyAdded">
-                <!-- Empty state - will be shown when no lots -->
-            </div>
+           <div id="recentlyAdded" class="recent-list">
+    <!-- Empty state - will be shown when no lots -->
+</div>
         </div>
 
         <div class="recent-card">
@@ -886,9 +959,9 @@
                 <h3><i class="fas fa-chart-line"></i> Recently Sold (30d)</h3>
                 <span class="sold-badge"><i class="fas fa-tag"></i> SOLD</span>
             </div>
-            <div id="recentlySold">
-                <!-- Empty state - will be shown when no lots -->
-            </div>
+           <div id="recentlySold" class="recent-list">
+    <!-- Empty state - will be shown when no lots -->
+</div>
         </div>
     </div>
 
@@ -905,7 +978,7 @@
                     </div>
                     <div class="form-group">
                         <label>Lot Number</label>
-                        <input type="text" id="lotNumber" placeholder="e.g., 1">
+                        <input type="text" id="lotNumber" placeholder="e.g., 1 or block 5">
                     </div>
                 </div>
                 <div class="form-group">
@@ -918,13 +991,14 @@
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label>Lot Type</label>
-                        <select id="lotType">
-                            <option>Corner</option>
-                            <option>Middle</option>
-                            <option>End</option>
-                        </select>
-                    </div>
+    <label>Lot Type</label>
+    <input type="text" id="lotType" list="lotTypeList" placeholder="Choose or type">
+    <datalist id="lotTypeList">
+        <option>Corner</option>
+        <option>Middle</option>
+        <option>Inner</option>
+    </datalist>
+</div>
                     <div class="form-group">
                         <label>Price / SQM (₱)</label>
                         <input type="number" id="priceSqm" step="100">
@@ -989,10 +1063,11 @@
                     <textarea id="interestedBuyers" rows="4" placeholder="Santos, Zherie&#10;Castillo, Kayzie&#10;Halico, Alberto Jr."></textarea>
                 </div>
                 <div class="photo-upload" onclick="document.getElementById('photoInput').click()">
-                    <i class="fas fa-camera"></i>
-                    <p>+ Add Photo (Click to upload)</p>
-                    <input type="file" id="photoInput" accept="image/*" style="display: none;" multiple onchange="previewImages(this)">
-                </div>
+  <i class="fas fa-camera"></i>
+  <p>+ Add Photo (Click to upload)</p>
+  <input type="file" id="photoInput" accept="image/*" style="display: none;" multiple onchange="previewImages(this)">
+</div>
+<div id="imagePreviewContainer" style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px;"></div>
                 <div class="modal-buttons">
                     <button type="button" class="cancel-btn" onclick="closeAddModal()">Cancel</button>
                     <button type="submit" class="save-btn">Save Lot</button>
@@ -1105,6 +1180,9 @@
                 <button class="pin-btn" onclick="pinLot()"><i class="fas fa-thumbtack"></i> Pin</button>
                 <button class="edit-btn" onclick="editLot()"><i class="fas fa-edit"></i> Edit</button>
                 <button class="post-btn" onclick="postDetails()"><i class="fas fa-share-alt"></i> Post</button>
+                <button class="sold-btn" id="markSoldBtn" onclick="toggleSoldStatus()">
+    <i class="fas fa-tag"></i> Mark as Sold
+</button>
                 <button class="delete-btn" onclick="deleteLot()"><i class="fas fa-trash"></i> Delete</button>
             </div>
         </div>
@@ -1123,6 +1201,7 @@
       <label>Select images to include:</label>
       <div class="post-image-selector" id="postImageSelector"></div>
       <button type="button" class="select-all-btn" onclick="selectAllImages()">Select All</button>
+
     </div>
 
     <div class="form-group">
@@ -1130,11 +1209,17 @@
       <textarea id="postCaption" rows="3" placeholder="Write your caption..."></textarea>
     </div>
 
-    <div class="form-group">
-      <label>
-        <input type="checkbox" id="includeDetails" checked> Include lot details
-      </label>
-    </div>
+   <div class="form-group">
+  <label>Include these lot details:</label>
+  <div class="detail-checkboxes">
+    <label><input type="checkbox" class="detail-check" data-field="location_name" checked> Location</label>
+    <label><input type="checkbox" class="detail-check" data-field="tcp" checked> TCP</label>
+    <label><input type="checkbox" class="detail-check" data-field="area_sqm" checked> Area</label>
+    <label><input type="checkbox" class="detail-check" data-field="price_per_sqm" checked> Price/SQM</label>
+  </div>
+  <label>Custom text (optional):</label>
+  <textarea id="postCustomDetails" rows="2" placeholder="Add any other details..."></textarea>
+</div>
 
     <div class="post-preview" id="postPreview">
       <!-- Live preview -->
@@ -1148,9 +1233,12 @@
       <button class="pin-btn" onclick="copyPostToClipboard()" style="flex:1;">
         <i class="fas fa-copy"></i> Copy
       </button>
+      <button class="pin-btn" onclick="downloadSelectedImages()" style="flex:1;">
+  <i class="fas fa-download"></i> Download Images
+</button>
     </div>
   </div>
 </div>
-
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 </body>
 </html>
