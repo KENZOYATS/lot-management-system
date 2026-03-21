@@ -22,7 +22,6 @@
             align-items: center;
         }
 
-        /* Main Container */
         .preview-container {
             max-width: 900px;
             width: 100%;
@@ -33,7 +32,6 @@
             transition: transform 0.3s ease;
         }
 
-        /* Loading & Error States */
         .loading-state, .error-state {
             text-align: center;
             padding: 80px 40px;
@@ -62,7 +60,6 @@
             color: #64748b;
         }
 
-        /* Header */
         .preview-header {
             background: #1a4d3e;
             color: white;
@@ -80,12 +77,10 @@
             color: #c6a43f;
         }
 
-        /* Content */
         .preview-content {
             padding: 30px;
         }
 
-        /* Gallery with Lightbox */
         .gallery {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -131,7 +126,6 @@
             opacity: 1;
         }
 
-        /* Lightbox Modal */
         .lightbox {
             display: none;
             position: fixed;
@@ -183,7 +177,6 @@
             background: rgba(0,0,0,0.8);
         }
 
-        /* Details Section */
         .details {
             background: #f8fafc;
             border-radius: 24px;
@@ -225,7 +218,6 @@
             color: #1a4d3e;
         }
 
-        /* Caption */
         .caption {
             background: white;
             border: 2px solid #e2e8f0;
@@ -241,7 +233,6 @@
             margin-right: 8px;
         }
 
-        /* Action Buttons */
         .action-buttons {
             display: flex;
             gap: 15px;
@@ -285,7 +276,6 @@
             background: #cbd5e1;
         }
 
-        /* Responsive */
         @media (max-width: 640px) {
             .preview-content {
                 padding: 20px;
@@ -313,15 +303,14 @@
 <body>
     <div id="app" class="preview-container"></div>
 
-    <script>
-        // Helper to format currency (already in data)
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script type="module">
+        import { supabase } from './supabase.js'
+
+        // Helper to format currency
         function formatNumber(num) {
             return '₱' + parseFloat(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
         }
-
-        // Get key from URL
-        const urlParams = new URLSearchParams(window.location.search);
-        const key = urlParams.get('key');
 
         // Show loading state
         function showLoading() {
@@ -348,10 +337,10 @@
             `;
         }
 
-        // Render the preview
+        // Render the preview with data
         function renderPreview(data) {
             // Set page title
-            document.title = data.lotName || 'Lot Preview';
+            document.title = data.lot_name || 'Lot Preview';
 
             // Set Open Graph meta tags (still dynamic, but Facebook won't see them)
             let metaImage = document.querySelector('meta[property="og:image"]');
@@ -368,7 +357,7 @@
                 metaTitle.setAttribute('property', 'og:title');
                 document.head.appendChild(metaTitle);
             }
-            metaTitle.setAttribute('content', data.lotName || 'Lot Preview');
+            metaTitle.setAttribute('content', data.lot_name || 'Lot Preview');
 
             let metaDesc = document.querySelector('meta[property="og:description"]');
             if (!metaDesc) {
@@ -376,7 +365,7 @@
                 metaDesc.setAttribute('property', 'og:description');
                 document.head.appendChild(metaDesc);
             }
-            metaDesc.setAttribute('content', data.detailsText || 'Check out this lot!');
+            metaDesc.setAttribute('content', data.details_text || 'Check out this lot!');
 
             // Build gallery HTML
             let galleryHtml = '';
@@ -405,15 +394,14 @@
                         </div>
                     </div>
                 `;
-            } else if (data.detailsText) {
-                // If only plain text details, show them in a single block
+            } else if (data.details_text) {
                 detailsHtml = `
                     <div class="details">
                         <h3><i class="fas fa-info-circle"></i> Lot Details</h3>
                         <div class="details-grid">
                             <div class="detail-item">
                                 <span class="detail-label">Information</span>
-                                <span class="detail-value">${data.detailsText}</span>
+                                <span class="detail-value">${data.details_text}</span>
                             </div>
                         </div>
                     </div>
@@ -434,7 +422,7 @@
             const app = document.getElementById('app');
             app.innerHTML = `
                 <div class="preview-header">
-                    <h1><i class="fas fa-tree"></i> ${data.lotName || 'Lot Preview'}</h1>
+                    <h1><i class="fas fa-tree"></i> ${data.lot_name || 'Lot Preview'}</h1>
                 </div>
                 <div class="preview-content">
                     <div class="gallery" id="gallery">
@@ -473,7 +461,6 @@
 
         // Lightbox implementation
         function createLightbox(images) {
-            // Create lightbox DOM elements if not already present
             let lightbox = document.querySelector('.lightbox');
             if (!lightbox) {
                 lightbox = document.createElement('div');
@@ -517,7 +504,6 @@
                 updateImage();
             }
 
-            // Event listeners
             closeBtn.addEventListener('click', close);
             prevBtn.addEventListener('click', prev);
             nextBtn.addEventListener('click', next);
@@ -529,22 +515,27 @@
         }
 
         // Main execution
+        const urlParams = new URLSearchParams(window.location.search);
+        const key = urlParams.get('key');
+
         showLoading();
 
         if (!key) {
             showError('Invalid preview link. No key provided.');
         } else {
-            // Retrieve data from localStorage
-            const dataJson = localStorage.getItem(`post_${key}`);
-            if (!dataJson) {
+            const { data, error } = await supabase
+                .from('post_previews')
+                .select('*')
+                .eq('id', key)
+                .maybeSingle();
+
+            if (error) {
+                console.error('Error fetching preview:', error);
+                showError('Failed to load preview data.');
+            } else if (!data) {
                 showError('Preview expired or not found. The link may have expired.');
             } else {
-                try {
-                    const data = JSON.parse(dataJson);
-                    renderPreview(data);
-                } catch (e) {
-                    showError('Failed to load preview data.');
-                }
+                renderPreview(data);
             }
         }
     </script>

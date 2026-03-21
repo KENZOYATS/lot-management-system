@@ -731,7 +731,7 @@ function updatePostPreview() {
   if (selectedImages.length > 0) preview += `📷 ${selectedImages.length} image(s) selected`;
   document.getElementById('postPreview').innerText = preview || 'Your post will appear here...';
 }
-window.shareOnFacebook = function() {
+window.shareOnFacebook = async function() {
   const previewText = document.getElementById('postPreview').innerText
   if (!previewText || previewText === 'Your post will appear here...') {
     alert('Nothing to share. Please add a caption or select details.')
@@ -748,17 +748,43 @@ window.shareOnFacebook = function() {
   const lotName = lot.project_name
   const detailsText = previewText.split('\n\n').pop() // use the details part from preview
   const caption = document.getElementById('postCaption').value.trim()
+  const selectedDetails = Array.from(document.querySelectorAll('.detail-check:checked')).map(cb => cb.dataset.field)
+  const customDetails = document.getElementById('postCustomDetails').value.trim()
 
-  // Generate a unique key
-  const key = Date.now() + '_' + Math.random().toString(36).substring(2, 8)
-  const storageData = {
-    lotName,
-    images: selectedImages,
-    details: null, // we'll let the preview page handle it? Actually, we should pass the selected details to the preview page.
-    detailsText: detailsText,
-    caption: caption
+  // Build details object from selected fields
+  let detailsObj = null
+  if (selectedDetails.length > 0) {
+    detailsObj = {}
+    if (selectedDetails.includes('location_name')) detailsObj.Location = lot.location_name || 'N/A'
+    if (selectedDetails.includes('tcp')) detailsObj.TCP = formatNumber(lot.tcp || 0)
+    if (selectedDetails.includes('area_sqm')) detailsObj.Area = (lot.area_sqm || 'N/A') + ' sqm'
+    if (selectedDetails.includes('price_per_sqm')) detailsObj['Price/SQM'] = formatNumber(lot.price_per_sqm || 0)
   }
-  localStorage.setItem(`post_${key}`, JSON.stringify(storageData))
+  if (customDetails) {
+    detailsObj = detailsObj || {}
+    detailsObj['Additional Info'] = customDetails
+  }
+
+  // Generate a unique key (same as before)
+  const key = Date.now() + '_' + Math.random().toString(36).substring(2, 8)
+
+  // Insert into Supabase
+  const { error } = await supabase
+    .from('post_previews')
+    .insert({
+      id: key,
+      lot_name: lotName,
+      images: selectedImages,
+      details: detailsObj,
+      details_text: detailsText,
+      caption: caption
+    })
+
+  if (error) {
+    console.error('Error saving preview:', error)
+    alert('Failed to create preview. Please try again.')
+    return
+  }
 
   // Preview URL
   const previewUrl = window.location.origin + '/lot-preview.html?key=' + key
